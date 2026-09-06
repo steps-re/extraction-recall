@@ -146,8 +146,8 @@ footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--rule-2);font-
           <option value="exact">exact string</option>
         </select>
       </div>
-      <div class="ctl" id="thrCtl"><label for="thr">Threshold <span class="mono" id="thrVal">0.80</span></label>
-        <input type="range" id="thr" min="0.50" max="1.00" step="0.01" value="0.80">
+      <div class="ctl" id="thrCtl"><label for="thr">Threshold <span class="mono" id="thrVal">0.70</span></label>
+        <input type="range" id="thr" min="0.50" max="1.00" step="0.01" value="0.70">
       </div>
     </div>
 
@@ -281,8 +281,8 @@ the dataset release omits the validation split</textarea>
     return t.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   }
   const norm=s=>s.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
-  // Levenshtein ratio, like difflib's ratio in spirit: 1 - dist/max(len)
-  function ratio(a,b){
+  // Levenshtein ratio: 1 - dist/max(len)
+  function lev(a,b){
     if(a===b) return 1; const la=a.length, lb=b.length; if(!la||!lb) return 0;
     let prev=new Array(lb+1), cur=new Array(lb+1);
     for(let j=0;j<=lb;j++) prev[j]=j;
@@ -291,6 +291,17 @@ the dataset release omits the validation split</textarea>
       [prev,cur]=[cur,prev]; }
     return 1-prev[lb]/Math.max(la,lb);
   }
+  // token-set ratio, the rapidfuzz idea: shared tokens vs each side's extras,
+  // so reordered or partially overlapping items still score high
+  function tokenSet(a,b){
+    const A=new Set(a.split(' ').filter(Boolean)), B=new Set(b.split(' ').filter(Boolean));
+    const inter=[...A].filter(t=>B.has(t)).sort().join(' ');
+    const da=[...A].filter(t=>!B.has(t)).sort().join(' '), db=[...B].filter(t=>!A.has(t)).sort().join(' ');
+    const s1=inter, s2=(inter+' '+da).trim(), s3=(inter+' '+db).trim();
+    if(!inter) return lev(s2,s3);
+    return Math.max(lev(s1,s2),lev(s1,s3),lev(s2,s3));
+  }
+  const ratio=(a,b)=>Math.max(lev(a,b),tokenSet(a,b));
   function matchCount(p1,p2,rule,thr){
     const key=rule==='exact'?(s=>s):norm; const t=rule==='fuzzy'?thr:1;
     const b=p2.map(key); const used=new Set(); let m=0;

@@ -51,8 +51,19 @@ def normalize(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
-def similarity(a: str, b: str) -> float:
+def _lev(a: str, b: str) -> float:
     return SequenceMatcher(None, a, b).ratio()
+
+
+def similarity(a: str, b: str) -> float:
+    """max of sequence ratio and a token-set ratio, so reordered or partially
+    overlapping items still score high (the rapidfuzz token_set_ratio idea)."""
+    A, B = set(a.split()), set(b.split())
+    inter = " ".join(sorted(A & B))
+    s2 = (inter + " " + " ".join(sorted(A - B))).strip()
+    s3 = (inter + " " + " ".join(sorted(B - A))).strip()
+    ts = _lev(s2, s3) if not inter else max(_lev(inter, s2), _lev(inter, s3), _lev(s2, s3))
+    return max(_lev(a, b), ts)
 
 
 def matched(p1: list[str], p2: list[str], rule: str, threshold: float) -> int:
