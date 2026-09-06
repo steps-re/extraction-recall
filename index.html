@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recapture</title>
+<meta name="description" content="Estimate how much your LLM extraction pipeline misses, from two independent passes, with the Chapman capture-recapture estimator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f3f1ea; --surface:#fbfaf6; --surface-2:#ebe8de;
+  --ink:#1f2320; --ink-2:#4d524d; --ink-3:#7c8178;
+  --rule:#d5d2c6; --rule-2:#b9b5a6;
+  --accent:#1f5f8b; --accent-bg:#dfe9f1; --accent-ink:#17496b;
+  --bar:#2a6f9e; --bar-hover:#1f5f8b; --ref:#9a6b1f;
+  --warn:#8e3a2a; --warn-bg:#f0dcd6;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#16181a; --surface:#1e2124; --surface-2:#272a2e;
+    --ink:#e9e7df; --ink-2:#b0b2aa; --ink-3:#7c7f78;
+    --rule:#33363b; --rule-2:#474b51;
+    --accent:#7fb3d6; --accent-bg:#1c2b37; --accent-ink:#a8cde6;
+    --bar:#5d9ac4; --bar-hover:#7fb3d6; --ref:#d6a552;
+    --warn:#dc806a; --warn-bg:#39231e;
+  }
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:860px;margin:0 auto;padding:44px 22px 80px}
+h1,h2,h3{font-family:'Fraunces',Georgia,serif;margin:0;text-wrap:balance}
+h1{font-size:44px;font-weight:700;letter-spacing:-.015em;line-height:1.05}
+h2{font-size:22px;font-weight:600;margin-bottom:6px}
+h3{font-size:16px;font-weight:600}
+p{margin:0;max-width:66ch}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--rule-2)}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-bottom:14px}
+.dek{font-size:19px;color:var(--ink-2);margin-top:14px;max-width:60ch}
+.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:start;margin-top:36px}
+.hero-num{background:var(--surface);border:1px solid var(--rule);padding:22px 22px 18px}
+.hero-num .big{font-family:'Fraunces',serif;font-size:64px;font-weight:700;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.hero-num .lab{color:var(--ink-2);font-size:14px;margin-top:8px;line-height:1.45}
+section{margin-top:52px}
+.sec-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding-bottom:8px;border-bottom:1.5px solid var(--rule-2);margin-bottom:16px}
+.sec-head .note{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink-3)}
+/* chart */
+.chart{background:var(--surface);border:1px solid var(--rule);padding:18px 18px 10px;position:relative}
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-family:'IBM Plex Mono',monospace;font-size:12px;padding:6px 9px;border-radius:3px;white-space:nowrap;opacity:0;transform:translate(-50%,-120%);transition:opacity .08s}
+.tip.on{opacity:1}
+.tbl{overflow-x:auto;margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);text-align:left;padding:8px 10px 8px 0;border-bottom:1.5px solid var(--rule-2);font-weight:500}
+td{padding:8px 10px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+td.num{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+th.num{text-align:right}
+/* calculator */
+.calc{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pane{background:var(--surface);border:1px solid var(--rule);padding:14px}
+.pane label{display:block;font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-bottom:6px}
+textarea{width:100%;min-height:200px;resize:vertical;font-family:'IBM Plex Mono',monospace;font-size:13px;line-height:1.5;color:var(--ink);background:var(--bg);border:1px solid var(--rule-2);border-radius:3px;padding:10px}
+textarea:focus,select:focus,input:focus,button:focus{outline:2px solid var(--accent);outline-offset:1px}
+.controls{display:flex;gap:14px;flex-wrap:wrap;align-items:end;margin-top:14px}
+.ctl label{display:block;font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-bottom:5px}
+select,input[type=number]{font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--rule-2);border-radius:3px;padding:7px 9px}
+input[type=range]{width:160px;accent-color:var(--accent)}
+.mode{display:inline-flex;border:1px solid var(--rule-2);border-radius:3px;overflow:hidden}
+.mode button{font-family:'IBM Plex Mono',monospace;font-size:12.5px;padding:7px 12px;border:0;background:var(--surface);color:var(--ink-2);cursor:pointer}
+.mode button[aria-pressed=true]{background:var(--accent);color:#fff}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.counts input{width:100%}
+.result{margin-top:18px;background:var(--accent-bg);border-left:4px solid var(--accent);padding:16px 18px}
+.result .sentence{font-family:'Fraunces',serif;font-size:22px;line-height:1.3;color:var(--accent-ink)}
+.result .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+.result .k{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.result .v{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink)}
+.result .sub{font-size:12.5px;color:var(--ink-2)}
+.warn{margin-top:12px;background:var(--warn-bg);border-left:3px solid var(--warn);padding:10px 14px;font-size:14px;color:var(--ink-2)}
+.warn b{color:var(--ink)}
+.methods p{margin-top:10px;max-width:70ch}
+.methods .f{font-family:'IBM Plex Mono',monospace;background:var(--surface-2);padding:10px 14px;margin:12px 0;font-size:14px;overflow-x:auto}
+ul.cav{margin:12px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px;max-width:70ch}
+ul.cav li{padding-left:16px;position:relative;color:var(--ink-2);font-size:15px}
+ul.cav li::before{content:"";position:absolute;left:0;top:.6em;width:7px;height:7px;background:var(--ref);border-radius:1px}
+ul.cav li b{color:var(--ink)}
+footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--rule-2);font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-3);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sr{position:absolute;left:-9999px}
+@media (max-width:680px){
+  h1{font-size:34px}
+  .hero,.calc{grid-template-columns:1fr}
+  .result .grid,.counts{grid-template-columns:1fr 1fr}
+}
+@media (prefers-reduced-motion:reduce){ .tip{transition:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Recapture · capture-recapture recall for LLM extraction</div>
+  <h1>Your extraction pipeline catches a quarter of what's there</h1>
+  <p class="dek">An extraction pipeline reports what it found, never what it missed. Run the same prompt twice, independently, and the overlap tells you the size of what neither pass saw. Ecologists have counted fish this way since 1930. Paste two passes below and get a number.</p>
+
+  <div class="hero">
+    <div>
+      <p style="color:var(--ink-2);font-size:15px">Measured on 200 PhD dissertations, two independent single passes of one extraction prompt, fuzzy match at 80. Single-pass recall by field, as a share of what the two passes together imply exists:</p>
+    </div>
+    <div class="hero-num">
+      <div class="big"><span id="heroPct">25</span><span style="font-size:32px">%</span></div>
+      <div class="lab">of the "unfinished work" items a thesis names were caught by one pass. Negative results: 9%. Rejected designs: 4%. The counts a pipeline reports are an index, not a census.</div>
+    </div>
+  </div>
+
+  <section>
+    <div class="sec-head"><h2>Single-pass recall by field</h2><span class="note">200 theses · Lincoln-Petersen · lower-bound matching</span></div>
+    <div class="chart" id="chartBox">
+      <svg id="chart" viewBox="0 0 760 300" role="img" aria-labelledby="chartTitle chartDesc">
+        <title id="chartTitle">Single-pass recall by extraction field</title>
+        <desc id="chartDesc">Horizontal bars for six fields showing estimated single-pass recall from 24.6 percent down to 3.7 percent, against a 100 percent reference.</desc>
+      </svg>
+      <div class="tip" id="tip" aria-hidden="true"></div>
+    </div>
+    <div class="tbl">
+      <table id="fieldTable">
+        <thead><tr><th>Field the prompt extracts</th><th class="num">Single-pass recall</th><th>What that means</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p style="margin-top:12px;font-size:14px;color:var(--ink-2)">Recall here is m divided by the other pass's count, the Lincoln-Petersen per-pass estimate. Matching used a fuzzy partial-ratio floor of 80, which undercounts paraphrased duplicates, so these are lower bounds on recall against the two-pass population. The population itself is an underestimate for the reasons in the methods note. Read the number as: one read of a document misses most of what a second read finds.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Run it on your own two passes</h2><span class="note">nothing leaves your browser</span></div>
+    <div class="controls" style="margin-top:0;margin-bottom:14px">
+      <div class="ctl"><label>Input</label>
+        <div class="mode" role="group" aria-label="Input mode">
+          <button type="button" id="modeLists" aria-pressed="true">paste two passes</button>
+          <button type="button" id="modeCounts" aria-pressed="false">enter counts</button>
+        </div>
+      </div>
+      <div class="ctl" id="ruleCtl"><label for="rule">Match rule</label>
+        <select id="rule">
+          <option value="fuzzy" selected>fuzzy, similarity at or above threshold</option>
+          <option value="normalized">normalized exact (case, punctuation, spaces ignored)</option>
+          <option value="exact">exact string</option>
+        </select>
+      </div>
+      <div class="ctl" id="thrCtl"><label for="thr">Threshold <span class="mono" id="thrVal">0.80</span></label>
+        <input type="range" id="thr" min="0.50" max="1.00" step="0.01" value="0.80">
+      </div>
+    </div>
+
+    <div class="calc" id="lists">
+      <div class="pane"><label for="p1">Pass 1, one item per line or a JSON array</label>
+        <textarea id="p1" spellcheck="false">the proposed method lost to a random forest baseline on the held-out set
+active learning did not beat random sampling of the same budget
+extending the surrogate to 3D geometries is left for future work
+the GAN variant underperformed the autoencoder on all three datasets
+scaling to full-resolution images was not attempted
+domain randomization did not close the sim-to-real gap
+the released code covers the training loop only
+a Bayesian optimization baseline matched the learned policy at a tenth of the cost</textarea>
+      </div>
+      <div class="pane"><label for="p2">Pass 2, run blind, never shown pass 1</label>
+        <textarea id="p2" spellcheck="false">random forest outperformed the proposed method on the held-out data
+random sampling matched active learning at equal labeling budget
+future work: extend the surrogate model to three-dimensional cases
+the authors did not evaluate on full-resolution inputs
+the learned policy was matched by Bayesian optimization at far lower cost
+the transformer ablation showed no benefit from the extra attention head
+the dataset release omits the validation split</textarea>
+      </div>
+    </div>
+    <p style="font-size:12.5px;color:var(--ink-3);margin-top:8px">The pre-filled lines are an illustrative example, not the thesis data. Replace them with your own two passes.</p>
+
+    <div class="pane counts" id="counts" hidden>
+      <div><label for="n1">Pass 1 items (n1)</label><input type="number" id="n1" min="0" value="100"></div>
+      <div><label for="n2">Pass 2 items (n2)</label><input type="number" id="n2" min="0" value="120"></div>
+      <div><label for="m">Matched between passes (m)</label><input type="number" id="m" min="0" value="30"></div>
+    </div>
+
+    <div class="result" id="result" aria-live="polite">
+      <div class="sentence" id="sentence"></div>
+      <div class="grid">
+        <div><div class="k">Pass 1 · n1</div><div class="v" id="rn1"></div></div>
+        <div><div class="k">Pass 2 · n2</div><div class="v" id="rn2"></div></div>
+        <div><div class="k">Matched · m</div><div class="v" id="rm"></div></div>
+        <div><div class="k">Population N̂ (Chapman)</div><div class="v" id="rN"></div><div class="sub" id="rCI"></div></div>
+      </div>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+        <div><div class="k">Recall, pass 1</div><div class="v" id="rr1"></div><div class="sub">n1 ÷ N̂</div></div>
+        <div><div class="k">Recall, pass 2</div><div class="v" id="rr2"></div><div class="sub">n2 ÷ N̂</div></div>
+        <div><div class="k">Recall, both passes</div><div class="v" id="rru"></div><div class="sub">(n1 + n2 − m) ÷ N̂</div></div>
+      </div>
+      <div class="warn" id="warnBox" hidden></div>
+    </div>
+  </section>
+
+  <section class="methods">
+    <div class="sec-head"><h2>Method, and what the number can't tell you</h2><span class="note">read before quoting</span></div>
+    <p>Two independent passes are two capture events. Items found by both are recaptures. Chapman's bias-corrected form of the Lincoln-Petersen estimator gives the population either pass could have found:</p>
+    <div class="f">N̂ = (n1 + 1)(n2 + 1) / (m + 1) − 1 &nbsp;&nbsp;&nbsp; var(N̂) = (n1 + 1)(n2 + 1)(n1 − m)(n2 − m) / ((m + 1)²(m + 2))</div>
+    <p>Per-pass recall is n ÷ N̂. The 95% interval is N̂ ± 1.96 √var, floored at the number of distinct items actually seen. The second pass must be blind. A production two-pass that shows pass 2 the output of pass 1 cannot feed this estimator, because its overlap is conditioned, not independent.</p>
+    <h3 style="margin-top:18px">Three caveats that ride with every number</h3>
+    <ul class="cav">
+      <li><b>Equal catchability is assumed and false.</b> Some items are easier to find than others. Easy items get recaptured more, m is inflated, and N̂ comes out low. So recall looks better than it is. Read every recall figure as an upper bound.</li>
+      <li><b>Two LLM passes are correlated observers.</b> Same training distribution, same failure on damaged text. Same direction of bias as above. Using two different model families weakens the correlation without removing it.</li>
+      <li><b>Fuzzy matching undercounts paraphrase.</b> Two passes describe the same finding in different words, the match rule misses it, m is deflated, and N̂ comes out high. This pushes the other way, and the two biases do not cancel by any known amount. Report the match rule with the number.</li>
+    </ul>
+    <p style="margin-top:16px">On the 200-thesis run the honest sentence is: one pass of a strong model over a long document finds roughly a tenth to a quarter of the items a second independent pass shows are there, before accounting for what neither pass saw. A second pass shown the first and asked only for what was missed added 50% more unfinished-work items and doubled the negative results on the same documents, at half the cost of a larger model.</p>
+    <p style="margin-top:12px">Code: <a href="https://github.com/steps-re/extraction-recall">capture_recapture.py</a>, MIT, no dependencies. The same estimator run over a historical medical corpus with two different model families put production recall at or below 71% (Chapman N̂ 35, interval 30 to 40, about $4 of inference).</p>
+  </section>
+
+  <footer><span>Recapture · Steps Ventures · MIT</span><span><a href="https://github.com/steps-re/extraction-recall">github.com/steps-re/extraction-recall</a></span></footer>
+</div>
+
+<script>
+(function(){
+  // ---------- loaded example: 200-thesis single-pass recall by field ----------
+  const FIELDS = [
+    {k:"Released artifacts", r:0.284, note:"code, data, or models the thesis says it released"},
+    {k:"Unfinished work", r:0.246, note:"work the author named and did not do"},
+    {k:"Quantitative results", r:0.167, note:"numbers with a comparison attached"},
+    {k:"Negative results", r:0.092, note:"things the author tried that did not work"},
+    {k:"Rejected designs", r:0.044, note:"alternatives considered and dropped, with the reason"},
+    {k:"Lost to baseline", r:0.037, note:"where the thesis's own method was beaten, with the number"}
+  ];
+  const tb = document.querySelector('#fieldTable tbody');
+  FIELDS.forEach(f=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${f.k}</td><td class="num">${(f.r*100).toFixed(1)}%</td><td style="color:var(--ink-2)">${f.note}</td>`;
+    tb.appendChild(tr);
+  });
+  document.getElementById('heroPct').textContent = Math.round(FIELDS[1].r*100);
+
+  // ---------- chart (SVG, one series, hover tooltip) ----------
+  const svg=document.getElementById('chart'); const NS='http://www.w3.org/2000/svg';
+  const W=760, L=170, R=24, T=14, rowH=42, BH=18;
+  const H=T+FIELDS.length*rowH+30; svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const plotW=W-L-R;
+  const css=getComputedStyle(document.documentElement);
+  const col=v=>css.getPropertyValue(v).trim();
+  function el(n,a){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;}
+  // grid + axis
+  [0,25,50,75,100].forEach(p=>{
+    const x=L+plotW*p/100;
+    svg.appendChild(el('line',{x1:x,x2:x,y1:T,y2:T+FIELDS.length*rowH,stroke:col('--rule'),'stroke-width':1}));
+    const t=el('text',{x:x,y:T+FIELDS.length*rowH+18,'text-anchor':'middle',fill:col('--ink-3'),'font-size':11,'font-family':'IBM Plex Mono, monospace'});
+    t.textContent=p+'%'; svg.appendChild(t);
+  });
+  // 100% reference
+  svg.appendChild(el('line',{x1:L+plotW,x2:L+plotW,y1:T-4,y2:T+FIELDS.length*rowH,stroke:col('--ref'),'stroke-width':1.5,'stroke-dasharray':'3 3'}));
+  const refT=el('text',{x:L+plotW-4,y:T-2,'text-anchor':'end',fill:col('--ref'),'font-size':11,'font-family':'IBM Plex Mono, monospace'}); refT.textContent='everything the two passes imply exists'; svg.appendChild(refT);
+  const tip=document.getElementById('tip'), box=document.getElementById('chartBox');
+  FIELDS.forEach((f,i)=>{
+    const y=T+i*rowH+(rowH-BH)/2;
+    const lab=el('text',{x:L-10,y:y+BH-4,'text-anchor':'end',fill:col('--ink'),'font-size':13,'font-family':'IBM Plex Sans, sans-serif'}); lab.textContent=f.k; svg.appendChild(lab);
+    const w=Math.max(2,plotW*f.r);
+    const bar=el('rect',{x:L,y:y,width:w,height:BH,fill:col('--bar'),rx:0});
+    // rounded data end
+    bar.setAttribute('rx',0);
+    svg.appendChild(bar);
+    const cap=el('rect',{x:L+w-4,y:y,width:4,height:BH,fill:col('--bar'),rx:2}); svg.appendChild(cap);
+    const val=el('text',{x:L+w+8,y:y+BH-4,fill:col('--ink-2'),'font-size':12,'font-family':'IBM Plex Mono, monospace'}); val.textContent=(f.r*100).toFixed(1)+'%'; svg.appendChild(val);
+    const hit=el('rect',{x:L,y:T+i*rowH,width:plotW,height:rowH,fill:'transparent',style:'cursor:default'});
+    hit.addEventListener('mousemove',ev=>{
+      const b=box.getBoundingClientRect(); tip.textContent=`${f.k}: ${(f.r*100).toFixed(1)}% single-pass recall`;
+      tip.style.left=(ev.clientX-b.left)+'px'; tip.style.top=(ev.clientY-b.top)+'px'; tip.classList.add('on');
+      bar.setAttribute('fill',col('--bar-hover')); cap.setAttribute('fill',col('--bar-hover'));
+    });
+    hit.addEventListener('mouseleave',()=>{tip.classList.remove('on');bar.setAttribute('fill',col('--bar'));cap.setAttribute('fill',col('--bar'));});
+    svg.appendChild(hit);
+  });
+
+  // ---------- calculator ----------
+  const $=id=>document.getElementById(id);
+  function parseItems(txt){
+    const t=txt.trim(); if(!t) return [];
+    try{const a=JSON.parse(t); if(Array.isArray(a)) return a.map(x=>String(x).trim()).filter(Boolean);}catch(e){}
+    return t.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  }
+  const norm=s=>s.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+  // Levenshtein ratio, like difflib's ratio in spirit: 1 - dist/max(len)
+  function ratio(a,b){
+    if(a===b) return 1; const la=a.length, lb=b.length; if(!la||!lb) return 0;
+    let prev=new Array(lb+1), cur=new Array(lb+1);
+    for(let j=0;j<=lb;j++) prev[j]=j;
+    for(let i=1;i<=la;i++){ cur[0]=i; const ca=a.charCodeAt(i-1);
+      for(let j=1;j<=lb;j++){ const cost=ca===b.charCodeAt(j-1)?0:1; cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+cost); }
+      [prev,cur]=[cur,prev]; }
+    return 1-prev[lb]/Math.max(la,lb);
+  }
+  function matchCount(p1,p2,rule,thr){
+    const key=rule==='exact'?(s=>s):norm; const t=rule==='fuzzy'?thr:1;
+    const b=p2.map(key); const used=new Set(); let m=0;
+    for(const a0 of p1){ const a=key(a0); let best=0,bj=-1;
+      for(let j=0;j<b.length;j++){ if(used.has(j)) continue; const s=a===b[j]?1:(t<1?ratio(a,b[j]):0); if(s>best){best=s;bj=j;} }
+      if(bj>=0&&best>=t){used.add(bj);m++;} }
+    return m;
+  }
+  function chapman(n1,n2,m){
+    const N=(n1+1)*(n2+1)/(m+1)-1;
+    const v=(n1+1)*(n2+1)*(n1-m)*(n2-m)/(Math.pow(m+1,2)*(m+2));
+    const se=Math.sqrt(Math.max(v,0)); const seen=n1+n2-m;
+    return {N, lo:Math.max(seen,N-1.96*se), hi:N+1.96*se, r1:n1/N, r2:n2/N, ru:seen/N};
+  }
+  const fmt=x=>x.toLocaleString(undefined,{maximumFractionDigits:1});
+  const pct=x=>Math.round(x*100)+'%';
+  let mode='lists';
+  function compute(){
+    let n1,n2,m;
+    const rule=$('rule').value, thr=parseFloat($('thr').value);
+    if(mode==='lists'){ const p1=parseItems($('p1').value), p2=parseItems($('p2').value); n1=p1.length;n2=p2.length;m=matchCount(p1,p2,rule,thr); }
+    else { n1=+$('n1').value||0; n2=+$('n2').value||0; m=Math.min(+$('m').value||0,n1,n2); }
+    $('rn1').textContent=n1; $('rn2').textContent=n2; $('rm').textContent=m;
+    const w=$('warnBox'); w.hidden=true;
+    if(n1===0||n2===0){ $('sentence').textContent='Paste two passes to get an estimate.'; ['rN','rCI','rr1','rr2','rru'].forEach(i=>$(i).textContent=''); return; }
+    const c=chapman(n1,n2,m);
+    $('rN').textContent=fmt(c.N); $('rCI').textContent=`95% interval ${fmt(c.lo)} to ${fmt(c.hi)}`;
+    $('rr1').textContent=pct(c.r1); $('rr2').textContent=pct(c.r2); $('rru').textContent=pct(c.ru);
+    $('sentence').textContent=`Your two passes together saw about ${pct(c.ru)} of what's there. One pass alone: ${pct(Math.min(c.r1,c.r2))} to ${pct(Math.max(c.r1,c.r2))}. Treat these as upper bounds.`;
+    if(m===0){ w.hidden=false; w.innerHTML='<b>No matches between passes.</b> Either the passes see different things entirely or the match rule is too strict. With m = 0 the estimate is unbounded above and means little. Loosen the rule or check the inputs.'; }
+    else if(m<5){ w.hidden=false; w.innerHTML=`<b>Only ${m} recapture${m===1?'':'s'}.</b> The interval is wide for a reason. Pool more documents before quoting this.`; }
+  }
+  ['p1','p2','n1','n2','m','rule'].forEach(id=>$(id).addEventListener('input',compute));
+  $('thr').addEventListener('input',()=>{$('thrVal').textContent=parseFloat($('thr').value).toFixed(2);compute();});
+  $('rule').addEventListener('change',()=>{$('thrCtl').style.visibility=$('rule').value==='fuzzy'?'visible':'hidden';compute();});
+  function setMode(m){ mode=m; $('modeLists').setAttribute('aria-pressed',m==='lists'); $('modeCounts').setAttribute('aria-pressed',m==='counts');
+    $('lists').hidden=m!=='lists'; $('counts').hidden=m!=='counts'; $('ruleCtl').style.visibility=m==='lists'?'visible':'hidden'; $('thrCtl').style.visibility=(m==='lists'&&$('rule').value==='fuzzy')?'visible':'hidden'; compute(); }
+  $('modeLists').addEventListener('click',()=>setMode('lists')); $('modeCounts').addEventListener('click',()=>setMode('counts'));
+  compute();
+})();
+</script>
+</body>
+</html>
