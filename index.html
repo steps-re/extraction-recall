@@ -107,27 +107,27 @@ footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--rule-2);font-
       <p style="color:var(--ink-2);font-size:15px">Measured on 200 PhD dissertations, two independent single passes of one extraction prompt, fuzzy match at 80. Single-pass recall by field, as a share of what the two passes together imply exists:</p>
     </div>
     <div class="hero-num">
-      <div class="big"><span id="heroPct">25</span><span style="font-size:32px">%</span></div>
-      <div class="lab">of the "unfinished work" items a thesis names were caught by one pass. Negative results: 9%. Rejected designs: 4%. The counts a pipeline reports are an index, not a census.</div>
+      <div class="big"><span id="heroPct">&hellip;</span><span style="font-size:32px">%</span></div>
+      <div class="lab">of the "unfinished work" items a thesis names were caught by one pass. Negative results: <span id="heroNeg">&hellip;</span>. Rejected designs: <span id="heroRej">&hellip;</span>. The counts a pipeline reports are an index, not a census.</div>
     </div>
   </div>
 
   <section>
-    <div class="sec-head"><h2>Single-pass recall by field</h2><span class="note">200 theses · Lincoln-Petersen · lower-bound matching</span></div>
+    <div class="sec-head"><h2>Single-pass recall by field</h2><span class="note">200 theses · Lincoln-Petersen · <a href="data/recall_capture_200theses.json">data</a></span></div>
     <div class="chart" id="chartBox">
       <svg id="chart" viewBox="0 0 760 300" role="img" aria-labelledby="chartTitle chartDesc">
         <title id="chartTitle">Single-pass recall by extraction field</title>
-        <desc id="chartDesc">Horizontal bars for six fields showing estimated single-pass recall from 24.6 percent down to 3.7 percent, against a 100 percent reference.</desc>
+        <desc id="chartDesc">Horizontal bars for six fields showing estimated single-pass recall from about 28 percent down to 4 percent, against a 100 percent reference.</desc>
       </svg>
       <div class="tip" id="tip" aria-hidden="true"></div>
     </div>
     <div class="tbl">
       <table id="fieldTable">
-        <thead><tr><th>Field the prompt extracts</th><th class="num">Single-pass recall</th><th>What that means</th></tr></thead>
+        <thead><tr><th>Field the prompt extracts</th><th class="num">n1</th><th class="num">n2</th><th class="num">m</th><th class="num">N&#770;</th><th class="num">Recall</th><th>What that means</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
-    <p style="margin-top:12px;font-size:14px;color:var(--ink-2)">Recall here is m divided by the other pass's count, the Lincoln-Petersen per-pass estimate. Matching used a fuzzy partial-ratio floor of 80, which undercounts paraphrased duplicates, so these are lower bounds on recall against the two-pass population. The population itself is an underestimate for the reasons in the methods note. Read the number as: one read of a document misses most of what a second read finds.</p>
+    <p style="margin-top:12px;font-size:14px;color:var(--ink-2)">n1 and n2 are what each independent pass found, m is how many of those matched between passes, N&#770; = n1&thinsp;&times;&thinsp;n2&thinsp;&divide;&thinsp;m is the Lincoln-Petersen population estimate, and recall is the average of n1&divide;N&#770; and n2&divide;N&#770; across the two passes. Matching used a fuzzy partial-ratio floor of 80, which undercounts paraphrased duplicates, so these are lower bounds on recall against the two-pass population. The population itself is an underestimate for the reasons in the methods note. Read the number as: one read of a document misses most of what a second read finds.</p>
   </section>
 
   <section>
@@ -217,61 +217,80 @@ the dataset release omits the validation split</textarea>
 
 <script>
 (function(){
-  // ---------- loaded example: 200-thesis single-pass recall by field ----------
-  const FIELDS = [
-    {k:"Released artifacts", r:0.284, note:"code, data, or models the thesis says it released"},
-    {k:"Unfinished work", r:0.246, note:"work the author named and did not do"},
-    {k:"Quantitative results", r:0.167, note:"numbers with a comparison attached"},
-    {k:"Negative results", r:0.092, note:"things the author tried that did not work"},
-    {k:"Rejected designs", r:0.044, note:"alternatives considered and dropped, with the reason"},
-    {k:"Lost to baseline", r:0.037, note:"where the thesis's own method was beaten, with the number"}
+  // ---------- real 200-thesis run, loaded from data/recall_capture_200theses.json ----------
+  // labels and notes are presentation only; every number (n1, n2, m, N_hat, recall)
+  // comes from the fetched JSON, in the order below.
+  const META = [
+    ["released_artifacts", "Released artifacts", "code, data, or models the thesis says it released"],
+    ["unfinished", "Unfinished work", "work the author named and did not do"],
+    ["quantitative_results", "Quantitative results", "numbers with a comparison attached"],
+    ["negative_results", "Negative results", "things the author tried that did not work"],
+    ["rejected_designs", "Rejected designs", "alternatives considered and dropped, with the reason"],
+    ["lost_to_baseline", "Lost to baseline", "where the thesis's own method was beaten, with the number"]
   ];
-  const tb = document.querySelector('#fieldTable tbody');
-  FIELDS.forEach(f=>{
-    const tr=document.createElement('tr');
-    tr.innerHTML=`<td>${f.k}</td><td class="num">${(f.r*100).toFixed(1)}%</td><td style="color:var(--ink-2)">${f.note}</td>`;
-    tb.appendChild(tr);
-  });
-  document.getElementById('heroPct').textContent = Math.round(FIELDS[1].r*100);
 
-  // ---------- chart (SVG, one series, hover tooltip) ----------
-  const svg=document.getElementById('chart'); const NS='http://www.w3.org/2000/svg';
-  const W=760, L=170, R=24, T=14, rowH=42, BH=18;
-  const H=T+FIELDS.length*rowH+30; svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  const plotW=W-L-R;
-  const css=getComputedStyle(document.documentElement);
-  const col=v=>css.getPropertyValue(v).trim();
-  function el(n,a){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;}
-  // grid + axis
-  [0,25,50,75,100].forEach(p=>{
-    const x=L+plotW*p/100;
-    svg.appendChild(el('line',{x1:x,x2:x,y1:T,y2:T+FIELDS.length*rowH,stroke:col('--rule'),'stroke-width':1}));
-    const t=el('text',{x:x,y:T+FIELDS.length*rowH+18,'text-anchor':'middle',fill:col('--ink-3'),'font-size':11,'font-family':'IBM Plex Mono, monospace'});
-    t.textContent=p+'%'; svg.appendChild(t);
+  fetch('data/recall_capture_200theses.json').then(r=>r.json()).then(renderFields).catch(err=>{
+    console.error('recall_capture_200theses.json failed to load', err);
+    document.querySelector('#fieldTable tbody').innerHTML =
+      '<tr><td colspan="7" style="color:var(--warn)">Data failed to load. See data/recall_capture_200theses.json.</td></tr>';
   });
-  // 100% reference
-  svg.appendChild(el('line',{x1:L+plotW,x2:L+plotW,y1:T-4,y2:T+FIELDS.length*rowH,stroke:col('--ref'),'stroke-width':1.5,'stroke-dasharray':'3 3'}));
-  const refT=el('text',{x:L+plotW-4,y:T-2,'text-anchor':'end',fill:col('--ref'),'font-size':11,'font-family':'IBM Plex Mono, monospace'}); refT.textContent='everything the two passes imply exists'; svg.appendChild(refT);
-  const tip=document.getElementById('tip'), box=document.getElementById('chartBox');
-  FIELDS.forEach((f,i)=>{
-    const y=T+i*rowH+(rowH-BH)/2;
-    const lab=el('text',{x:L-10,y:y+BH-4,'text-anchor':'end',fill:col('--ink'),'font-size':13,'font-family':'IBM Plex Sans, sans-serif'}); lab.textContent=f.k; svg.appendChild(lab);
-    const w=Math.max(2,plotW*f.r);
-    const bar=el('rect',{x:L,y:y,width:w,height:BH,fill:col('--bar'),rx:0});
-    // rounded data end
-    bar.setAttribute('rx',0);
-    svg.appendChild(bar);
-    const cap=el('rect',{x:L+w-4,y:y,width:4,height:BH,fill:col('--bar'),rx:2}); svg.appendChild(cap);
-    const val=el('text',{x:L+w+8,y:y+BH-4,fill:col('--ink-2'),'font-size':12,'font-family':'IBM Plex Mono, monospace'}); val.textContent=(f.r*100).toFixed(1)+'%'; svg.appendChild(val);
-    const hit=el('rect',{x:L,y:T+i*rowH,width:plotW,height:rowH,fill:'transparent',style:'cursor:default'});
-    hit.addEventListener('mousemove',ev=>{
-      const b=box.getBoundingClientRect(); tip.textContent=`${f.k}: ${(f.r*100).toFixed(1)}% single-pass recall`;
-      tip.style.left=(ev.clientX-b.left)+'px'; tip.style.top=(ev.clientY-b.top)+'px'; tip.classList.add('on');
-      bar.setAttribute('fill',col('--bar-hover')); cap.setAttribute('fill',col('--bar-hover'));
+
+  function renderFields(data){
+    const FIELDS = META.map(([key,label,note])=>{
+      const d = data[key];
+      const r1 = d.recall_A, r2 = d.recall_B, r = (r1+r2)/2;
+      return {k:label, note, n1:d.n_A, n2:d.n_B, m:d.recaptured, N:d.N_hat, r1, r2, r};
     });
-    hit.addEventListener('mouseleave',()=>{tip.classList.remove('on');bar.setAttribute('fill',col('--bar'));cap.setAttribute('fill',col('--bar'));});
-    svg.appendChild(hit);
-  });
+
+    const tb = document.querySelector('#fieldTable tbody');
+    FIELDS.forEach(f=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${f.k}</td><td class="num">${f.n1}</td><td class="num">${f.n2}</td><td class="num">${f.m}</td><td class="num">${f.N.toLocaleString(undefined,{maximumFractionDigits:1})}</td><td class="num">${(f.r*100).toFixed(1)}%</td><td style="color:var(--ink-2)">${f.note}</td>`;
+      tb.appendChild(tr);
+    });
+    document.getElementById('heroPct').textContent = Math.round(FIELDS[1].r*100);
+    document.getElementById('heroNeg').textContent = Math.round(FIELDS[3].r*100)+'%';
+    document.getElementById('heroRej').textContent = Math.round(FIELDS[4].r*100)+'%';
+
+    // ---------- chart (SVG, one series, hover tooltip) ----------
+    const svg=document.getElementById('chart'); const NS='http://www.w3.org/2000/svg';
+    const W=760, L=170, R=24, T=14, rowH=42, BH=18;
+    const H=T+FIELDS.length*rowH+30; svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+    const plotW=W-L-R;
+    const css=getComputedStyle(document.documentElement);
+    const col=v=>css.getPropertyValue(v).trim();
+    function el(n,a){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;}
+    // grid + axis
+    [0,25,50,75,100].forEach(p=>{
+      const x=L+plotW*p/100;
+      svg.appendChild(el('line',{x1:x,x2:x,y1:T,y2:T+FIELDS.length*rowH,stroke:col('--rule'),'stroke-width':1}));
+      const t=el('text',{x:x,y:T+FIELDS.length*rowH+18,'text-anchor':'middle',fill:col('--ink-3'),'font-size':11,'font-family':'IBM Plex Mono, monospace'});
+      t.textContent=p+'%'; svg.appendChild(t);
+    });
+    // 100% reference
+    svg.appendChild(el('line',{x1:L+plotW,x2:L+plotW,y1:T-4,y2:T+FIELDS.length*rowH,stroke:col('--ref'),'stroke-width':1.5,'stroke-dasharray':'3 3'}));
+    const refT=el('text',{x:L+plotW-4,y:T-2,'text-anchor':'end',fill:col('--ref'),'font-size':11,'font-family':'IBM Plex Mono, monospace'}); refT.textContent='everything the two passes imply exists'; svg.appendChild(refT);
+    const tip=document.getElementById('tip'), box=document.getElementById('chartBox');
+    FIELDS.forEach((f,i)=>{
+      const y=T+i*rowH+(rowH-BH)/2;
+      const lab=el('text',{x:L-10,y:y+BH-4,'text-anchor':'end',fill:col('--ink'),'font-size':13,'font-family':'IBM Plex Sans, sans-serif'}); lab.textContent=f.k; svg.appendChild(lab);
+      const w=Math.max(2,plotW*f.r);
+      const bar=el('rect',{x:L,y:y,width:w,height:BH,fill:col('--bar'),rx:0});
+      // rounded data end
+      bar.setAttribute('rx',0);
+      svg.appendChild(bar);
+      const cap=el('rect',{x:L+w-4,y:y,width:4,height:BH,fill:col('--bar'),rx:2}); svg.appendChild(cap);
+      const val=el('text',{x:L+w+8,y:y+BH-4,fill:col('--ink-2'),'font-size':12,'font-family':'IBM Plex Mono, monospace'}); val.textContent=(f.r*100).toFixed(1)+'%'; svg.appendChild(val);
+      const hit=el('rect',{x:L,y:T+i*rowH,width:plotW,height:rowH,fill:'transparent',style:'cursor:default'});
+      hit.addEventListener('mousemove',ev=>{
+        const b=box.getBoundingClientRect(); tip.textContent=`${f.k}: n1=${f.n1} n2=${f.n2} m=${f.m} N̂=${f.N.toFixed(1)} recall=${(f.r*100).toFixed(1)}%`;
+        tip.style.left=(ev.clientX-b.left)+'px'; tip.style.top=(ev.clientY-b.top)+'px'; tip.classList.add('on');
+        bar.setAttribute('fill',col('--bar-hover')); cap.setAttribute('fill',col('--bar-hover'));
+      });
+      hit.addEventListener('mouseleave',()=>{tip.classList.remove('on');bar.setAttribute('fill',col('--bar'));cap.setAttribute('fill',col('--bar'));});
+      svg.appendChild(hit);
+    });
+  }
 
   // ---------- calculator ----------
   const $=id=>document.getElementById(id);

@@ -1,0 +1,57 @@
+{
+ "_provenance": "200 theses, two independent single passes, fuzzy match >=80, Sept 2026",
+ "unfinished": {
+  "n_A": 625,
+  "n_B": 637,
+  "recaptured": 157,
+  "N_hat": 2535.8,
+  "recall_A": 0.246,
+  "recall_B": 0.251
+ },
+ "negative_results": {
+  "n_A": 421,
+  "n_B": 425,
+  "recaptured": 39,
+  "N_hat": 4587.8,
+  "recall_A": 0.092,
+  "recall_B": 0.093
+ },
+ "rejected_designs": {
+  "n_A": 271,
+  "n_B": 273,
+  "recaptured": 12,
+  "N_hat": 6165.2,
+  "recall_A": 0.044,
+  "recall_B": 0.044
+ },
+ "lost_to_baseline": {
+  "n_A": 70,
+  "n_B": 80,
+  "recaptured": 3,
+  "N_hat": 1866.7,
+  "recall_A": 0.037,
+  "recall_B": 0.043
+ },
+ "released_artifacts": {
+  "n_A": 172,
+  "n_B": 169,
+  "recaptured": 48,
+  "N_hat": 605.6,
+  "recall_A": 0.284,
+  "recall_B": 0.279
+ },
+ "quantitative_results": {
+  "n_A": 640,
+  "n_B": 628,
+  "recaptured": 105,
+  "N_hat": 3827.8,
+  "recall_A": 0.167,
+  "recall_B": 0.164
+ },
+ "_meta": {
+  "theses": 200,
+  "returned": 200,
+  "match_floor": 80,
+  "note": "fuzzy matching deflates recaptures, so recall estimates are lower bounds"
+ }
+}
