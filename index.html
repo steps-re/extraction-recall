@@ -99,12 +99,12 @@ footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--rule-2);font-
 <body>
 <div class="wrap">
   <div class="eyebrow">Recapture · capture-recapture recall for LLM extraction</div>
-  <h1>Your extraction pipeline catches a quarter of what's there</h1>
+  <h1>Your extraction pipeline catches a third of what's there, at best</h1>
   <p class="dek">An extraction pipeline reports what it found, never what it missed. Run the same prompt twice, independently, and the overlap tells you the size of what neither pass saw. Ecologists have counted fish this way since 1930. Paste two passes below and get a number.</p>
 
   <div class="hero">
     <div>
-      <p style="color:var(--ink-2);font-size:15px">Measured on 200 PhD dissertations, two independent single passes of one extraction prompt, fuzzy match at 80. Single-pass recall by field, as a share of what the two passes together imply exists:</p>
+      <p style="color:var(--ink-2);font-size:15px">Measured on 200 PhD dissertations, two independent single passes of one extraction prompt, fuzzy match at 80 (rapidfuzz partial ratio). Single-pass recall by field, as a share of what the two passes together imply exists:</p>
     </div>
     <div class="hero-num">
       <div class="big"><span id="heroPct">&hellip;</span><span style="font-size:32px">%</span></div>
@@ -113,21 +113,21 @@ footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--rule-2);font-
   </div>
 
   <section>
-    <div class="sec-head"><h2>Single-pass recall by field</h2><span class="note">200 theses · Lincoln-Petersen · <a href="data/recall_capture_200theses.json">data</a></span></div>
+    <div class="sec-head"><h2>Single-pass recall by field</h2><span class="note">200 theses · Chapman · <a href="data/recall_capture_200theses.json">data</a></span></div>
     <div class="chart" id="chartBox">
       <svg id="chart" viewBox="0 0 760 300" role="img" aria-labelledby="chartTitle chartDesc">
         <title id="chartTitle">Single-pass recall by extraction field</title>
-        <desc id="chartDesc">Horizontal bars for six fields showing estimated single-pass recall from about 28 percent down to 4 percent, against a 100 percent reference.</desc>
+        <desc id="chartDesc">Horizontal bars for six fields showing estimated single-pass recall from about 40 percent down to 7 percent, against a 100 percent reference.</desc>
       </svg>
       <div class="tip" id="tip" aria-hidden="true"></div>
     </div>
     <div class="tbl">
       <table id="fieldTable">
-        <thead><tr><th>Field the prompt extracts</th><th class="num">n1</th><th class="num">n2</th><th class="num">m</th><th class="num">N&#770;</th><th class="num">Recall</th><th>What that means</th></tr></thead>
+        <thead><tr><th>Field the prompt extracts</th><th class="num">n1</th><th class="num">n2</th><th class="num">m</th><th class="num">N&#770;</th><th class="num">Recall</th><th class="num">Recall, covariate model</th><th>What that means</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
-    <p style="margin-top:12px;font-size:14px;color:var(--ink-2)">n1 and n2 are what each independent pass found, m is how many of those matched between passes, N&#770; = n1&thinsp;&times;&thinsp;n2&thinsp;&divide;&thinsp;m is the Lincoln-Petersen population estimate, and recall is the average of n1&divide;N&#770; and n2&divide;N&#770; across the two passes. Matching used a fuzzy partial-ratio floor of 80, which undercounts paraphrased duplicates, so these are lower bounds on recall against the two-pass population. The population itself is an underestimate for the reasons in the methods note. Read the number as: one read of a document misses most of what a second read finds.</p>
+    <p style="margin-top:12px;font-size:14px;color:var(--ink-2)">n1 and n2 are what each independent pass found, m is how many of those matched between passes, N&#770; = (n1 + 1)(n2 + 1) &divide; (m + 1) &minus; 1 is the Chapman population estimate, and recall is the average of n1&divide;N&#770; and n2&divide;N&#770; across the two passes. The covariate column is the Huggins-Alho estimate that lets catchability vary with item length and document length (methods below). Matching used a rapidfuzz partial-ratio floor of 80, which undercounts paraphrased duplicates, so these are lower bounds on recall against the two-pass population. The population itself is an underestimate for the reasons in the methods note. Read the number as: one read of a document misses most of what a second read finds.</p>
   </section>
 
   <section>
@@ -208,8 +208,11 @@ the dataset release omits the validation split</textarea>
       <li><b>Two LLM passes are correlated observers.</b> Same training distribution, same failure on damaged text. Same direction of bias as above. Using two different model families weakens the correlation without removing it.</li>
       <li><b>Fuzzy matching undercounts paraphrase.</b> Two passes describe the same finding in different words, the match rule misses it, m is deflated, and N̂ comes out high. This pushes the other way, and the two biases do not cancel by any known amount. Report the match rule with the number.</li>
     </ul>
-    <p style="margin-top:16px">On the 200-thesis run the honest sentence is: one pass of a strong model over a long document finds roughly a tenth to a quarter of the items a second independent pass shows are there, before accounting for what neither pass saw. A second pass shown the first and asked only for what was missed added 50% more unfinished-work items and doubled the negative results on the same documents, at half the cost of a larger model.</p>
-    <p style="margin-top:12px">Code: <a href="https://github.com/steps-re/extraction-recall">capture_recapture.py</a>, MIT, no dependencies. The same estimator run over a historical medical corpus with two different model families put production recall at or below 71% (Chapman N̂ 35, interval 30 to 40, about $4 of inference).</p>
+    <h3 style="margin-top:18px">What relaxing the assumptions does</h3>
+    <p>Equal catchability can be tested on the per-document counts. A chi-square test of one shared recapture rate across the 200 theses rejects it in 5 of the six fields (p below 0.05, and below 0.001 for unfinished work, released artifacts and quantitative results). The heterogeneity is real. Two corrections that are identifiable from two passes are in the data file. Stratifying by document length (five strata, Sekar-Deming) moves recall by under one point in every field. A Huggins-Alho conditional-likelihood model, with capture probability a logistic function of item length, document length and pass, moves recall from released artifacts 40 to 39, unfinished work 33 to 32, quantitative results 25 to 24, negative results 16 to 15, rejected designs 7 to 6, lost to baseline 8 to 4 percent. Longer items are recaptured less often in every dense field, which is the fuzzy-match ceiling on paraphrase showing up as catchability. Document-resampled 95% intervals on the pooled figure run 28 to 38 percent for unfinished work and 21 to 30 for quantitative results. <code>heterogeneity.py</code> computes all of it from the raw two-pass items.</p>
+    <p>Dependence between passes is a different matter. With two lists the interaction term of the log-linear model is not identifiable, so it is swept instead. If the odds of an item being found by pass B are twice as high when pass A found it, every recall figure drops by about a third: unfinished work 23 percent, quantitative results 16, negative results 9. At an odds ratio of 3 the figures are 17, 12 and 6. Nothing in two same-model passes can rule that out. A third pass from a different model family would make it estimable.</p>
+    <p style="margin-top:16px">On the 200-thesis run the honest sentence is: one pass of a strong model over a long document finds between 7 and 40 percent of the items a second independent pass shows are there, depending on the field, and about a third for unfinished work, before accounting for what neither pass saw and before any allowance for dependence between the passes. A second pass shown the first and asked only for what was missed added 50% more unfinished-work items and doubled the negative results on the same documents, at half the cost of a larger model.</p>
+    <p style="margin-top:12px">Code: <a href="https://github.com/steps-re/extraction-recall">capture_recapture.py</a> (MIT, no dependencies) and <a href="https://github.com/steps-re/extraction-recall/blob/main/heterogeneity.py">heterogeneity.py</a> (numpy, scipy, rapidfuzz). The same estimator run over a historical medical corpus with two different model families put production recall at or below 71% (Chapman N̂ 35, interval 30 to 40, about $4 of inference).</p>
   </section>
 
   <footer><span>Recapture · Steps Ventures · MIT</span><span><a href="https://github.com/steps-re/extraction-recall">github.com/steps-re/extraction-recall</a></span></footer>
@@ -232,20 +235,20 @@ the dataset release omits the validation split</textarea>
   fetch('data/recall_capture_200theses.json').then(r=>r.json()).then(renderFields).catch(err=>{
     console.error('recall_capture_200theses.json failed to load', err);
     document.querySelector('#fieldTable tbody').innerHTML =
-      '<tr><td colspan="7" style="color:var(--warn)">Data failed to load. See data/recall_capture_200theses.json.</td></tr>';
+      '<tr><td colspan="8" style="color:var(--warn)">Data failed to load. See data/recall_capture_200theses.json.</td></tr>';
   });
 
   function renderFields(data){
     const FIELDS = META.map(([key,label,note])=>{
       const d = data[key];
       const r1 = d.recall_A, r2 = d.recall_B, r = (r1+r2)/2;
-      return {k:label, note, n1:d.n_A, n2:d.n_B, m:d.recaptured, N:d.N_hat, r1, r2, r};
+      return {k:label, note, n1:d.n_A, n2:d.n_B, m:d.recaptured, N:d.N_hat, r1, r2, r, rc:d.recall_covariate, ci:d.recall_ci95};
     });
 
     const tb = document.querySelector('#fieldTable tbody');
     FIELDS.forEach(f=>{
       const tr=document.createElement('tr');
-      tr.innerHTML=`<td>${f.k}</td><td class="num">${f.n1}</td><td class="num">${f.n2}</td><td class="num">${f.m}</td><td class="num">${f.N.toLocaleString(undefined,{maximumFractionDigits:1})}</td><td class="num">${(f.r*100).toFixed(1)}%</td><td style="color:var(--ink-2)">${f.note}</td>`;
+      tr.innerHTML=`<td>${f.k}</td><td class="num">${f.n1}</td><td class="num">${f.n2}</td><td class="num">${f.m}</td><td class="num">${f.N.toLocaleString(undefined,{maximumFractionDigits:1})}</td><td class="num">${(f.r*100).toFixed(1)}%</td><td class="num">${f.rc==null?"":(f.rc*100).toFixed(1)+"%"}</td><td style="color:var(--ink-2)">${f.note}</td>`;
       tb.appendChild(tr);
     });
     document.getElementById('heroPct').textContent = Math.round(FIELDS[1].r*100);

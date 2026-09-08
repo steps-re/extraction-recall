@@ -6,7 +6,7 @@ Estimate how much an LLM extraction pipeline misses, from two independent passes
 
 An extraction pipeline reports what it found, never what it missed. Run the same prompt twice, independently (pass 2 never sees pass 1), and the overlap tells you the size of what neither pass saw. That is Lincoln-Petersen, the estimator ecologists use to count fish. This repo is the calculator and the script.
 
-Measured on 200 PhD dissertations, one strong model, one prompt, two blind passes, fuzzy match at 80: single-pass recall by field was 28% (released artifacts), 25% (unfinished work), 17% (quantitative results), 9% (negative results), 4% (rejected designs), 4% (lost to baseline). A second pass shown the first and asked only for what was missed added 50% more unfinished-work items and doubled the negative results on the same documents. Raw per-field counts (n1, n2, matched, N-hat) are in [`data/recall_capture_200theses.json`](data/recall_capture_200theses.json).
+Measured on 200 PhD dissertations, one strong model, one prompt, two blind passes, fuzzy match at 80: single-pass recall by field was 40% (released artifacts), 33% (unfinished work), 25% (quantitative results), 16% (negative results), 7% (rejected designs), 8% (lost to baseline). A second pass shown the first and asked only for what was missed added 50% more unfinished-work items and doubled the negative results on the same documents. Raw per-field counts (n1, n2, matched, N-hat) are in [`data/recall_capture_200theses.json`](data/recall_capture_200theses.json).
 
 ## Use
 
@@ -37,7 +37,7 @@ A production two-pass whose second pass sees the first cannot feed this estimato
 
 **Title:** Show HN: Recapture, measure what your LLM extraction pipeline misses
 
-I run LLM extraction over long documents and had no way to know what it missed. Ecologists solve this for fish: two independent captures, count the overlap, Lincoln-Petersen gives the population. Two blind passes over 200 PhD theses put single-pass recall at 4% to 28% depending on the field. Paste your own two passes and get the number, with the caveats that should travel with it. Nothing leaves the browser.
+I run LLM extraction over long documents and had no way to know what it missed. Ecologists solve this for fish: two independent captures, count the overlap, Lincoln-Petersen gives the population. Two blind passes over 200 PhD theses put single-pass recall at 7% to 40% depending on the field. Paste your own two passes and get the number, with the caveats that should travel with it. Nothing leaves the browser.
 
 ## License
 
