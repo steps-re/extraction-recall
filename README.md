@@ -33,12 +33,6 @@ Recall for pass i is n_i / N_hat.
 
 A production two-pass whose second pass sees the first cannot feed this estimator. Its overlap is conditioned, not independent.
 
-## Show HN post (draft)
-
-**Title:** Show HN: Recapture, measure what your LLM extraction pipeline misses
-
-I run LLM extraction over long documents and had no way to know what it missed. Ecologists solve this for fish: two independent captures, count the overlap, Lincoln-Petersen gives the population. Two blind passes over 200 PhD theses put single-pass recall at 7% to 40% depending on the field. Paste your own two passes and get the number, with the caveats that should travel with it. Nothing leaves the browser.
-
 ## License
 
 MIT.
