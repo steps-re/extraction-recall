@@ -27,7 +27,7 @@ Recall for pass i is n_i / N_hat.
 
 ## Caveats that ride with every number
 
-1. Equal catchability is assumed and false. Easy items get recaptured more, m is inflated, N-hat comes out low, recall looks better than it is. Read recall as an upper bound.
+1. Equal catchability is assumed and false. Easy items get recaptured more, m is inflated, N-hat comes out low, recall looks better than it is. Other biases push the opposite way, so read recall as an estimate.
 2. Two LLM passes are correlated observers. Same direction of bias. Two model families help, they do not fix it.
 3. Fuzzy matching undercounts paraphrase, which pushes the other way. The biases do not cancel by any known amount. Report the match rule with the number.
 

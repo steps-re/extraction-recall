@@ -13,7 +13,8 @@ Per-pass recall is n1 / N_hat and n2 / N_hat. Union recall is (n1 + n2 - m) / N_
 Caveats that travel with every number this prints:
   * Lincoln-Petersen assumes equal catchability. When some items are easier to
     find than others, m is inflated and N_hat is biased LOW, so recall looks
-    better than it is. Treat recall as an upper bound.
+    better than it is. Other biases push the opposite way, so treat recall as
+    an estimate.
   * Two LLM passes are correlated observers (same training data, same failure
     on damaged text). Same direction of bias as above.
   * Fuzzy matching on paraphrase undercounts m, which pushes the other way.
@@ -123,7 +124,7 @@ def main() -> int:
     print(json.dumps(res, indent=1))
     if res["recall_union"] is not None:
         print(f"\nYour two passes together saw about {round(100 * res['recall_union'])}% "
-              f"of what is there (upper bound).", file=sys.stderr)
+              f"of what this setup could find (an estimate, biases push both ways).", file=sys.stderr)
     return 0
 
 
